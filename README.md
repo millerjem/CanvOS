@@ -243,10 +243,11 @@ do so (now or later) by using -c with the switch command. Example:
 cp .arg.template .arg
 ```
 
-6. To build RHEL core, RHEL FIPS, RHEL 9 STIG, Ubuntu fips, sles, or Hadron base images switch to respective directories and build the base image.
+6. To build RHEL core, RHEL FIPS, Rocky Linux 9.6 hardened FIPS, RHEL 9 STIG, Ubuntu fips, sles, or Hadron base images switch to respective directories and build the base image.
    The base image built can be passed as argument to build the installer and provider images.
-   Follow the instructions in the respective sub-folders (rhel-fips, rhel-stig, ubuntu-fips, hadron) to create base images.
+   Follow the instructions in the respective sub-folders (rhel-fips, rocky-fips, rhel-stig, ubuntu-fips, hadron) to create base images.
    For ubuntu-fips, this image can be used as base image - `gcr.io/spectro-images-public/ubuntu-fips:v3.0.11`
+   For Rocky Linux 9.6 hardened FIPS, see `rocky-fips/README.md` for build instructions.
    For RHEL 9 STIG, see `rhel-stig/README.md` for build instructions.
    For Hadron, the supported version is `v0.5.1`. Build with `hadron/build.sh` (see `hadron/build.sh` for flags), or set `OS_DISTRIBUTION=hadron` and `OS_VERSION=v0.5.1` so Earthfile resolves the published Kairos Hadron base image.
    Skip this step if your base image is ubuntu or opensuse-leap. If you are building ubuntu or opensuse-leap installer images, do not pass the BASE_IMAGE attribute as an arg to build command.
@@ -517,6 +518,14 @@ To build the RHEL 9 STIG FIPS installer image
 # First, build and push the base image (see rhel-stig/README.md)
 # Then use the full registry path:
 ./earthly.sh +iso --BASE_IMAGE=<your-registry>/rhel9-byoi-stig-fips:latest --OS_DISTRIBUTION=rhel --FIPS_ENABLED=true --ARCH=amd64
+```
+
+To build the Rocky Linux 9.6 hardened FIPS installer image
+
+```shell
+# First, build and push the base image (see rocky-fips/README.md)
+# Then use the full registry path:
+./earthly.sh +iso --BASE_IMAGE=<your-registry>/rocky9-byoi-fips:latest --OS_DISTRIBUTION=rhel --OS_VERSION=9.6 --FIPS_ENABLED=true --ARCH=amd64
 ```
 
 **Note**: For RHEL 9 STIG images, you must:

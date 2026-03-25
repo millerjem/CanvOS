@@ -1,0 +1,115 @@
+# Kairos init image
+FROM --platform=linux/amd64 quay.io/kairos/kairos-init:v0.5.28 AS kairos-init
+
+FROM --platform=linux/amd64 rockylinux/rockylinux:9.6 AS base
+
+LABEL maintainer="Spectro Cloud <support@spectrocloud.com>"
+LABEL description="Rocky Linux 9.6 hardened FIPS base image for CanvOS with Kairos v3.5.9"
+
+ARG KAIROS_VERSION=v3.5.9
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN echo "install_weak_deps=False" >> /etc/dnf/dnf.conf
+RUN dnf -y install https://dl.fedoraproject.org/pub/epel/epel-release-latest-9.noarch.rpm
+
+COPY overlay/rocky9/ /
+COPY dracut.conf /etc/dracut.conf.d/kairos-fips.conf
+
+COPY --from=kairos-init /kairos-init /kairos-init
+RUN /kairos-init -l debug -s install --fips --version "${KAIROS_VERSION}"
+
+# Generate machine-id because https://bugzilla.redhat.com/show_bug.cgi?id=1737355#c6
+RUN uuidgen > /etc/machine-id && dnf install -y \
+    squashfs-tools \
+    dracut \
+    dracut-live \
+    dracut-squash \
+    dracut-network \
+    dracut-fips \
+    dracut-fips-aesni \
+    livecd-tools \
+    efibootmgr \
+    dhcp-client \
+    audit \
+    sudo \
+    systemd \
+    systemd-networkd \
+    systemd-timesyncd \
+    systemd-resolved \
+    parted \
+    e2fsprogs \
+    dosfstools \
+    coreutils-single \
+    device-mapper \
+    grub2 \
+    which \
+    nano \
+    gawk \
+    haveged \
+    polkit \
+    ncurses \
+    tar \
+    kbd \
+    lvm2 \
+    zstd \
+    openssh-server \
+    openssh-clients \
+    shim-x64 \
+    grub2-pc \
+    grub2-efi-x64 \
+    grub2-efi-x64-modules \
+    open-vm-tools \
+    iscsi-initiator-utils \
+    iptables \
+    ethtool \
+    socat \
+    iproute-tc \
+    conntrack \
+    kernel \
+    kernel-modules \
+    kernel-modules-extra \
+    scap-security-guide \
+    openscap \
+    selinux-policy-devel \
+    kernel-headers \
+    kernel-devel \
+    jq \
+    rsync \
+    && dnf clean all
+
+RUN sed -i 's/\bsource\b/./g' /system/oem/00_rootfs.yaml && \
+    sed -i 's/\bsource\b/./g' /system/oem/09_openrc_services.yaml && \
+    sed -i 's/\bsource\b/./g' /system/oem/50_recovery.yaml
+
+RUN mkdir -p /run/lock
+RUN touch /usr/libexec/.keep
+
+# Configure the box. Rocky images may mask services for containers, so unmask first.
+RUN systemctl list-unit-files | grep masked | cut -f 1 -d " " | xargs -r systemctl unmask || true && \
+    systemctl enable getty@tty1.service && \
+    systemctl enable getty@tty2.service && \
+    systemctl enable getty@tty3.service && \
+    systemctl enable systemd-networkd && \
+    systemctl enable systemd-resolved && \
+    systemctl enable sshd && \
+    systemctl disable selinux-autorelabel-mark.service && \
+    systemctl unmask systemd-udevd && \
+    systemctl enable systemd-udevd && \
+    systemctl unmask systemd-logind.service && \
+    systemctl enable systemd-logind.service
+
+RUN --mount=type=bind,from=kairos-init,src=/kairos-init,dst=/kairos-init \
+    /kairos-init -l debug -s init --fips --version "${KAIROS_VERSION}"
+
+RUN kernel=$(ls /boot/vmlinuz-* | head -n1) && \
+    ln -sf ."${kernel#/boot/}".hmac /boot/.vmlinuz.hmac
+
+# Harden against the Rocky Linux 9 STIG profile as part of the base image build.
+# RUN oscap xccdf eval --remediate --profile xccdf_org.ssgproject.content_profile_stig \
+#    /usr/share/xml/scap/ssg/content/ssg-rl9-ds.xml
+
+# Keep SELinux enabled by default for Rocky.
+RUN echo "SELINUX=enforcing" > /etc/selinux/config
+
+RUN rm -rf /boot/initramfs-*

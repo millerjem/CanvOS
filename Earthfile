@@ -499,6 +499,14 @@ build-iso:
         sed 's/{{DEFAULT_ENTRY}}/0/g' /overlay/boot/grub2/grub.cfg > /overlay/boot/grub2/grub.cfg.tmp && \
         mv /overlay/boot/grub2/grub.cfg.tmp /overlay/boot/grub2/grub.cfg; \
     fi
+    RUN if [ "$DISABLE_SELINUX" != "true" ]; then \
+        sed -i.bak 's/ selinux=0//g' /overlay/boot/grub2/grub.cfg && \
+        rm -f /overlay/boot/grub2/grub.cfg.bak; \
+    fi
+    RUN if [ "$FIPS_ENABLED" = "true" ]; then \
+        sed -i.bak 's/ rd.cos.disable/ rd.cos.disable fips=1/g' /overlay/boot/grub2/grub.cfg && \
+        rm -f /overlay/boot/grub2/grub.cfg.bak; \
+    fi
 
     # Append Kairos debug flags to installer kernel cmdline when DEBUG is enabled
     RUN if [ "$DEBUG" = "true" ]; then \
@@ -1295,11 +1303,6 @@ base-image:
             END
         END
 
-        IF [ "$CIS_HARDENING" = "true" ]
-            COPY cis-harden/harden.sh /tmp/harden.sh
-            RUN /tmp/harden.sh && rm /tmp/harden.sh
-        END
-
         IF [ "$UBUNTU_PRO_ATTACH" = "true" ]
             # Detach the entitlement, then scrub any on-disk traces. `pro` may
             # echo or log token fragments under /var/log/ubuntu-advantage* and
@@ -1348,6 +1351,11 @@ base-image:
         RUN for pkg in openssl rsyslog logrotate; do rpm -q $pkg >/dev/null 2>&1 || yum install -y $pkg; done
     END
 
+    IF [ "$CIS_HARDENING" = "true" ]
+        COPY cis-harden/harden.sh /tmp/harden.sh
+        RUN /tmp/harden.sh && rm /tmp/harden.sh
+    END
+
     DO +OS_RELEASE --OS_VERSION=$KAIROS_VERSION
 
     DO +KAIROS_RELEASE --OS_VERSION=$OS_VERSION --OS_DISTRIBUTION=$OS_DISTRIBUTION --ARCH=$ARCH --IS_MAAS=$IS_MAAS
@@ -1365,6 +1373,11 @@ base-image:
         # Ensure SElinux gets disabled
             RUN if grep "security=selinux" /etc/cos/bootargs.cfg > /dev/null; then sed -i 's/security=selinux //g' /etc/cos/bootargs.cfg; fi &&\
                 if grep "selinux=1" /etc/cos/bootargs.cfg > /dev/null; then sed -i 's/selinux=1/selinux=0/g' /etc/cos/bootargs.cfg; fi
+        ELSE
+            RUN if [ -f /etc/cos/bootargs.cfg ]; then \
+                if grep "selinux=0" /etc/cos/bootargs.cfg > /dev/null; then sed -i 's/selinux=0/selinux=1/g' /etc/cos/bootargs.cfg; fi && \
+                if ! grep "security=selinux" /etc/cos/bootargs.cfg > /dev/null; then sed -i 's/^set baseExtraArgs="\(.*\)"/set baseExtraArgs="\1 security=selinux"/' /etc/cos/bootargs.cfg; fi; \
+            fi
         END
 
         # Enable cgroup v2 (unified hierarchy) — required for Kubernetes >= 1.31 (deprecated in 1.31, hard-fail in 1.35)
@@ -1386,6 +1399,12 @@ base-image:
         RUN if ! grep -Fq "rd.driver.blacklist=nouveau" /etc/cos/bootargs.cfg; then \
                 sed -i 's|\(set baseCmd="[^"]*\)"|\1 rd.driver.blacklist=nouveau modprobe.blacklist=nouveau nouveau.modeset=0"|' /etc/cos/bootargs.cfg; \
             fi
+
+        IF [ "$FIPS_ENABLED" = "true" ]
+            RUN if [ -f /etc/cos/bootargs.cfg ] && ! grep -q 'fips=1' /etc/cos/bootargs.cfg; then \
+                sed -i 's/^set baseExtraArgs="\(.*\)"/set baseExtraArgs="\1 fips=1"/' /etc/cos/bootargs.cfg; \
+            fi
+        END
     END
 
 KAIROS_RELEASE:

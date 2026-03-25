@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+
+BASE_IMAGE="${1:-rocky9-byoi-fips}"
+
+docker buildx build \
+  --platform=linux/amd64 \
+  --pull \
+  -t "$BASE_IMAGE" \
+  -f Dockerfile.rocky9.6 \
+  . \
+  --load
+
