@@ -1,0 +1,319 @@
+FROM --platform=linux/amd64 quay.io/kairos/kairos-init:v0.7.0-beta13 AS kairos-init
+FROM --platform=linux/amd64 rockylinux:9
+
+ARG VERSION=v0.0.1
+
+LABEL maintainer="Spectro Cloud <support@spectrocloud.com>"
+LABEL description="Rocky Linux 9.6 hardened FIPS/STIG base image for Kairos-backed ISO builds"
+
+
+RUN --mount=type=bind,from=kairos-init,src=/kairos-init,dst=/kairos-init \
+    /kairos-init -l debug -s install --fips --version "${VERSION}"
+
+# Copy the custom dracut config file
+COPY dracut.conf /etc/dracut.conf.d/kairos-fips.conf
+
+RUN --mount=type=bind,from=kairos-init,src=/kairos-init,dst=/kairos-init \
+    /kairos-init -l debug -s init --version "${VERSION}"
+
+# Symlink kernel HMAC
+RUN kernel=$(ls /boot/vmlinuz-* | head -n1) && ln -sf ."${kernel#/boot/}".hmac /boot/.vmlinuz.hmac
+
+RUN dnf -y update && \
+    dnf -y install \
+      audit \
+      aide \
+      chrony \
+      firewalld \
+      nftables \
+      openssh-server \
+      openssh-clients \
+      passwd \
+      policycoreutils \
+      policycoreutils-python-utils \
+      procps-ng \
+      rsyslog \
+      sudo \
+      systemd \
+      util-linux \
+      vim-minimal \
+      iproute \
+      iptables \
+      iptables-nft \
+      crypto-policies \
+      gnutls-utils \
+      nss-tools \
+      rng-tools \
+      python3-libselinux \
+      python3-policycoreutils \
+      policycoreutils-python-utils \
+      opensc \
+      pcsc-lite \
+      openssl-pkcs11 \
+      rsyslog-gnutls \
+      libreswan \
+      NetworkManager \
+      cronie \
+      fapolicyd \
+      postfix \
+      s-nail \
+      usbguard \
+      audispd-plugins \
+      scap-security-guide \
+      openscap-scanner \
+      gdisk \
+      efibootmgr \
+      conntrack \
+      ncurses \
+      socat \
+      kbd \
+      grub2 \
+      haveged \
+      open-vm-tools \
+      cloud-utils-growpart \
+      systemd-networkd \
+      systemd-resolved \
+      systemd-timesyncd \
+      iscsi-initiator-utils \
+      ethtool \
+      tcpdump 
+
+RUN dnf -y remove telnet-server rsh-server ypbind tftp-server talk-server xinetd
+RUN dnf clean all
+RUN rm -rf /var/cache/dnf /var/tmp/* /tmp/*
+
+RUN chmod 0644 /etc/passwd /etc/group && \
+    chmod 0000 /etc/shadow /etc/gshadow && \
+    chown root:root /etc/passwd /etc/group /etc/shadow /etc/gshadow
+
+RUN cat > /etc/issue <<'EOF'
+You are accessing a U.S. Government (USG) Information System (IS) that is provided for USG-authorized use only. By using this IS (which includes any device attached to this IS), you consent to the following conditions:
+
+-The USG routinely intercepts and monitors communications on this IS for purposes including, but not limited to, penetration testing, COMSEC monitoring, network operations and defense, personnel misconduct (PM), law enforcement (LE), and counterintelligence (CI) investigations.
+
+-At any time, the USG may inspect and seize data stored on this IS.
+
+-Communications using, or data stored on, this IS are not private, are subject to routine monitoring, interception, and search, and may be disclosed or used for any USG-authorized purpose.
+
+-This IS includes security measures (e.g., authentication and access controls) to protect USG interests--not for your personal benefit or privacy.
+
+-Notwithstanding the above, using this IS does not constitute consent to PM, LE or CI investigative searching or monitoring of the content of privileged communications, or work product, related to personal representation or services by attorneys, psychotherapists, or clergy, and their assistants. Such communications and work product are private and confidential. See User Agreement for details.
+EOF
+
+RUN cat > /etc/issue.net <<'EOF'
+You are accessing a U.S. Government information system.
+Unauthorized use is prohibited and subject to monitoring.
+EOF
+
+RUN chmod 0644 /etc/issue /etc/issue.net && \
+    chown root:root /etc/issue /etc/issue.net
+
+RUN printf '%s\n' 'umask 027' > /etc/profile.d/00-stig-umask.sh && \
+    chmod 0644 /etc/profile.d/00-stig-umask.sh
+
+RUN mkdir -p /etc/ssh/sshd_config.d && \
+    cat > /etc/ssh/sshd_config.d/50-stig.conf <<'EOF'
+Protocol 2
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+ChallengeResponseAuthentication no
+GSSAPIAuthentication no
+X11Forwarding no
+PermitEmptyPasswords no
+IgnoreRhosts yes
+HostbasedAuthentication no
+ClientAliveInterval 900
+ClientAliveCountMax 0
+LoginGraceTime 60
+MaxAuthTries 4
+MaxSessions 10
+Banner /etc/issue.net
+UsePAM yes
+EOF
+
+
+RUN ssh-keygen -A
+
+RUN sed -ri 's/^pool /# pool /g' /etc/chrony.conf && \
+    printf '%s\n' \
+      'server 0.pool.ntp.org iburst' \
+      'server 1.pool.ntp.org iburst' \
+      'driftfile /var/lib/chrony/drift' \
+      'rtcsync' \
+      'makestep 1.0 3' \
+      >> /etc/chrony.conf
+
+RUN mkdir -p /etc/sysctl.d && \
+    cat > /etc/sysctl.d/99-k3s-stig.conf <<'EOF'
+net.ipv4.ip_forward = 1
+net.bridge.bridge-nf-call-iptables = 1
+net.bridge.bridge-nf-call-ip6tables = 1
+net.ipv4.conf.all.accept_redirects = 0
+net.ipv4.conf.default.accept_redirects = 0
+net.ipv4.conf.all.send_redirects = 0
+net.ipv4.conf.default.send_redirects = 0
+net.ipv4.conf.all.accept_source_route = 0
+net.ipv4.conf.default.accept_source_route = 0
+net.ipv4.icmp_ignore_bogus_error_responses = 1
+net.ipv4.conf.all.log_martians = 1
+net.ipv4.conf.default.log_martians = 1
+net.ipv6.conf.all.accept_redirects = 0
+net.ipv6.conf.default.accept_redirects = 0
+kernel.randomize_va_space = 2
+kernel.kptr_restrict = 1
+fs.suid_dumpable = 0
+EOF
+
+RUN if [ -f /etc/selinux/config ]; then \
+      sed -ri 's/^SELINUX=.*/SELINUX=enforcing/' /etc/selinux/config; \
+      sed -ri 's/^SELINUXTYPE=.*/SELINUXTYPE=targeted/' /etc/selinux/config; \
+    fi
+
+RUN mkdir -p /etc/rancher/k3s && \
+    cat > /etc/rancher/k3s/config.yaml <<'EOF'
+write-kubeconfig-mode: "0600"
+protect-kernel-defaults: true
+selinux: true
+cluster-cidr: "10.42.0.0/16"
+service-cidr: "10.43.0.0/16"
+EOF
+
+RUN sed -ri 's/^#?FirewallBackend=.*/FirewallBackend=nftables/' /etc/firewalld/firewalld.conf || \
+    printf '%s\n' 'FirewallBackend=nftables' >> /etc/firewalld/firewalld.conf
+
+RUN firewall-offline-cmd --set-default-zone=drop && \
+    firewall-offline-cmd --zone=trusted --add-interface=lo && \
+    firewall-offline-cmd --zone=trusted --add-rich-rule='rule family=ipv4 source address="127.0.0.1" destination not address="127.0.0.1" drop' && \
+    firewall-offline-cmd --zone=trusted --add-rich-rule='rule family=ipv6 source address="::1" destination not address="::1" drop'
+
+RUN firewall-offline-cmd --add-port=6443/tcp && \
+    firewall-offline-cmd --add-port=8080/tcp && \
+    firewall-offline-cmd --zone=trusted --add-source=10.42.0.0/16 && \
+    firewall-offline-cmd --zone=trusted --add-source=10.43.0.0/16
+
+# Kubernetes
+RUN firewall-offline-cmd --add-port=2379-2380/tcp && \
+    firewall-offline-cmd --add-port=4222/tcp && \
+    firewall-offline-cmd --add-port=8472/udp && \
+    firewall-offline-cmd --add-port=10250/tcp && \
+    firewall-offline-cmd --add-port=10256/tcp && \
+    firewall-offline-cmd --add-port=10257/tcp && \
+    firewall-offline-cmd --add-port=10259/tcp && \
+    firewall-offline-cmd --add-port=30003/tcp && \
+    firewall-offline-cmd --add-port=30000-32767/tcp && \
+    firewall-offline-cmd --add-port=51821/udp || true
+
+RUN firewall-offline-cmd --add-service=ssh || true
+
+RUN systemctl enable sshd.service && \
+    systemctl enable firewalld.service && \
+    systemctl enable chronyd.service && \
+    systemctl enable rsyslog.service || true
+
+RUN mkdir -p \
+    /etc/cni/net.d \
+    /opt/cni/bin \
+    /var/lib/cni \
+    /var/lib/rancher \
+    /var/lib/kubelet \
+    /oem
+
+RUN cat > /oem/90-k3s-config.yaml <<'EOF'
+#cloud-config
+write_files:
+  - path: /etc/rancher/k3s/config.yaml
+    permissions: "0600"
+    owner: root:root
+    content: |
+      write-kubeconfig-mode: "0600"
+      protect-kernel-defaults: true
+      selinux: true
+      cluster-cidr: "10.42.0.0/16"
+      service-cidr: "10.43.0.0/16"
+EOF
+
+RUN cat > /oem/91-kairos-persist.yaml <<'EOF'
+#cloud-config
+install:
+  bind_mounts:
+    - /etc/rancher
+    - /var/lib/rancher
+    - /var/lib/kubelet
+    - /etc/cni
+    - /opt/cni
+    - /var/lib/cni
+    - /etc/firewalld
+    - /var/lib/firewalld
+    - /var/log
+EOF
+
+RUN cat > /root/k3s-palette-ports.txt <<'EOF'
+K3s + Palette firewall notes
+============================
+
+K3s baseline:
+- 6443/tcp to Kubernetes API server
+- trust pod CIDR 10.42.0.0/16
+- trust service CIDR 10.43.0.0/16
+
+Additional common K3s ports:
+- 8472/udp for Flannel VXLAN
+- 51820/udp for Flannel WireGuard IPv4
+- 51821/udp for Flannel WireGuard IPv6
+- 10250/tcp for kubelet / metrics-server
+
+Palette notes:
+- workload clusters generally need outbound 443 to Palette
+- management platform needs outbound 6443 to workload cluster API
+- inbound 443 is generally for the Palette management plane, not every K3s node
+EOF
+
+##########################################################################
+RUN --mount=type=bind,from=kairos-init,src=/kairos-init,dst=/kairos-init \
+    /kairos-init -l debug -s init --version "${VERSION}"
+
+# Symlink kernel HMAC
+RUN kernel=$(ls /boot/vmlinuz-* | head -n1) && ln -sf ."${kernel#/boot/}".hmac /boot/.vmlinuz.hmac
+
+RUN sed -i 's/\bsource\b/./g' /system/oem/00_rootfs.yaml
+RUN sed -i 's/\bsource\b/./g' /system/oem/09_openrc_services.yaml
+RUN sed -i 's/\bsource\b/./g' /system/oem/50_recovery.yaml
+
+RUN mkdir -p /run/lock
+RUN touch /usr/libexec/.keep
+
+# Configure the box. The ubi image masks services for containers, we unmask them
+RUN systemctl list-unit-files |grep masked |cut -f 1 -d " " | xargs systemctl unmask
+RUN systemctl enable getty@tty1.service
+RUN systemctl enable getty@tty2.service
+RUN systemctl enable getty@tty3.service
+RUN systemctl enable systemd-networkd
+RUN systemctl enable systemd-resolved
+RUN systemctl enable sshd
+RUN systemctl disable selinux-autorelabel-mark.service
+RUN systemctl unmask systemd-udevd
+RUN systemctl enable systemd-udevd
+RUN systemctl unmask systemd-logind.service
+RUN systemctl enable systemd-logind.service
+
+COPY overlay/rl9/ /
+
+#RUN kernel=$(ls /boot/vmlinuz-* | head -n1) && \
+#  ln -sf "${kernel#/boot/}" /boot/vmlinuz
+#RUN kernel=$(ls /lib/modules | head -n1) && \
+#  dracut -v -N -f "/boot/initrd-${kernel}" "${kernel}" && \
+#  ln -sf "initrd-${kernel}" /boot/initrd && depmod -a "${kernel}"
+#RUN rm -rf /boot/initramfs-*
+
+# Note: Some remediation rules may fail (e.g., download-dependent rules) - this is expected
+# Static STIG content (optional): for reproducible releases, run scripts/update-stig-content.sh
+# and ensure static/ contains ssg-rl9-ds.xml and stig-fix.sh
+COPY static/ /tmp/stig-static/
+COPY stig-remediate.sh /tmp/stig-remediate.sh
+RUN chmod +x /tmp/stig-remediate.sh && \
+    /tmp/stig-remediate.sh 2>&1 && \
+    rm -f /tmp/stig-remediate.sh
+
+## Clear cache
+RUN rm -rf /var/cache/* && journalctl --vacuum-size=1K  && rm /etc/machine-id
