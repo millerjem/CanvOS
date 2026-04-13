@@ -6,37 +6,24 @@ set -ex
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-BASE_IMAGE="${1:-rockylinux9}"
+BASE_IMAGE="${1:-rockylinux9-fips}"
 FIPS_ENABLED="${2:-true}"
-
-# BuildKit required for --secret (credentials never stored in image layers)
-export DOCKER_BUILDKIT=1
-
-# Use BuildKit secrets - credentials passed via temp files, never in image layers or build args
-tmpdir=$(mktemp -d)
-trap "rm -rf $tmpdir" EXIT
-echo -n "$USERNAME" > "$tmpdir/container_username"
-echo -n "$PASSWORD" > "$tmpdir/container_password"
-chmod 600 "$tmpdir"/*
 
 if [ "$FIPS_ENABLED" = "true" ]; then
     echo "Building RL 9 STIG FIPS image..."
-    docker build --secret id=container_username,src="$tmpdir/container_username" --secret id=container_password,src="$tmpdir/container_password" -t "$BASE_IMAGE" -f Dockerfile.rl9 .
+    docker build -t "$BASE_IMAGE" -f Dockerfile.rl9 .
 else
     echo "Building RL 9 STIG image..."
-    docker build --secret id=container_username,src="$tmpdir/container_username" --secret id=container_password,src="$tmpdir/container_password" -t "$BASE_IMAGE" -f Dockerfile.rl9 .
+    docker build -t "$BASE_IMAGE" -f Dockerfile.rl9 .
 fi
 
 
-# Build the container image
-#docker build -t rocky-9-fips .
-
 # Build ISO from that container
-#docker run --rm -ti \
-#-v "$PWD"/build:/tmp/auroraboot \
-#-v /var/run/docker.sock:/var/run/docker.sock \
-#quay.io/kairos/auroraboot:v0.5.0 \
-#--set container_image=docker://rocky-9-fips \
-#--set "disable_http_server=true" \
-#--set "disable_netboot=true" \
-#--set "state_dir=/tmp/auroraboot"
+docker run --rm -ti \
+  -v "$PWD"/build:/tmp/auroraboot \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  quay.io/kairos/auroraboot:v0.5.0 \
+  --set container_image=docker://rockylinux9-fips \
+  --set "disable_http_server=true" \
+  --set "disable_netboot=true" \
+  --set "state_dir=/tmp/auroraboot"

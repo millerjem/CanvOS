@@ -1,11 +1,11 @@
-FROM --platform=linux/amd64 quay.io/kairos/kairos-init:v0.7.0-beta13 AS kairos-init
-FROM --platform=linux/amd64 rockylinux:9
+FROM quay.io/kairos/kairos-init:v0.7.0-beta13 AS kairos-init
+
+FROM rockylinux:9
 
 ARG VERSION=v0.0.1
 
 LABEL maintainer="Spectro Cloud <support@spectrocloud.com>"
 LABEL description="Rocky Linux 9.6 hardened FIPS/STIG base image for Kairos-backed ISO builds"
-
 
 RUN --mount=type=bind,from=kairos-init,src=/kairos-init,dst=/kairos-init \
     /kairos-init -l debug -s install --fips --version "${VERSION}"
@@ -101,8 +101,17 @@ You are accessing a U.S. Government (USG) Information System (IS) that is provid
 EOF
 
 RUN cat > /etc/issue.net <<'EOF'
-You are accessing a U.S. Government information system.
-Unauthorized use is prohibited and subject to monitoring.
+You are accessing a U.S. Government (USG) Information System (IS) that is provided for USG-authorized use only. By using this IS (which includes any device attached to this IS), you consent to the following conditions:
+
+-The USG routinely intercepts and monitors communications on this IS for purposes including, but not limited to, penetration testing, COMSEC monitoring, network operations and defense, personnel misconduct (PM), law enforcement (LE), and counterintelligence (CI) investigations.
+
+-At any time, the USG may inspect and seize data stored on this IS.
+
+-Communications using, or data stored on, this IS are not private, are subject to routine monitoring, interception, and search, and may be disclosed or used for any USG-authorized purpose.
+
+-This IS includes security measures (e.g., authentication and access controls) to protect USG interests--not for your personal benefit or privacy.
+
+-Notwithstanding the above, using this IS does not constitute consent to PM, LE or CI investigative searching or monitoring of the content of privileged communications, or work product, related to personal representation or services by attorneys, psychotherapists, or clergy, and their assistants. Such communications and work product are private and confidential. See User Agreement for details.
 EOF
 
 RUN chmod 0644 /etc/issue /etc/issue.net && \
@@ -163,6 +172,9 @@ net.ipv6.conf.default.accept_redirects = 0
 kernel.randomize_va_space = 2
 kernel.kptr_restrict = 1
 fs.suid_dumpable = 0
+net.bridge.bridge-nf-call-iptables = 1
+net.bridge.bridge-nf-call-ip6tables = 1
+user.max_user_namespaces = 0
 EOF
 
 RUN if [ -f /etc/selinux/config ]; then \
