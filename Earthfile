@@ -500,7 +500,7 @@ build-iso:
         mv /overlay/boot/grub2/grub.cfg.tmp /overlay/boot/grub2/grub.cfg; \
     fi
     RUN if [ "$DISABLE_SELINUX" != "true" ]; then \
-        sed -i.bak 's/ selinux=0//g' /overlay/boot/grub2/grub.cfg && \
+        sed -i.bak 's/ selinux=0/ security=selinux selinux=1 enforcing=1/g' /overlay/boot/grub2/grub.cfg && \
         rm -f /overlay/boot/grub2/grub.cfg.bak; \
     fi
     RUN if [ "$FIPS_ENABLED" = "true" ]; then \

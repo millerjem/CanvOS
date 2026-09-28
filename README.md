@@ -270,7 +270,7 @@ cp .arg.template .arg
 | HTTPS_PROXY                 | URL of the HTTPS Proxy server to be used if needed (Optional)                                                                                                                                                                                                                                                                                  | string  |                            |
 | NO_PROXY                    | URLS that should be excluded from proxying (Optional)                                                                                                                                                                                                                                                                                          | string  |                            |
 | UPDATE_KERNEL               | Determines whether to upgrade the Kernel version to the latest from the upstream OS provider                                                                                                                                                                                                                                                   | boolean | `false`                    |
-| DISABLE_SELINUX             | Disable selinux in the operating system. Some applications (like Kubevirt) do not like selinux                                                                                                                 | boolean | `true`                     |
+| DISABLE_SELINUX             | Disable SELinux in the operating system. Set to `false` for Rocky Linux builds with enforcing SELinux.                                                                                                                 | boolean | `true`                     |
 | CIS_HARDENING               | Enable CIS Benchmark hardening for the image. When set to `true`, applies CIS Benchmark security controls during the build.  | boolean | `false`                    |
 | CLUSTERCONFIG               | Path of the cluster config                                                                                                                                                                                                                     | string  |                            |
 | IS_UKI                      | Build UKI(Trusted boot) images                                                                                                                                                                                                                                                                                                                 | boolean | `false`                    |
@@ -525,7 +525,7 @@ To build the Rocky Linux 9.6 hardened FIPS installer image
 ```shell
 # First, build and push the base image (see rocky-fips/README.md)
 # Then use the full registry path:
-./earthly.sh +iso --BASE_IMAGE=<your-registry>/rocky9-byoi-fips:latest --OS_DISTRIBUTION=rhel --OS_VERSION=9.6 --FIPS_ENABLED=true --ARCH=amd64
+./earthly.sh +iso --BASE_IMAGE=<your-registry>/rocky9-byoi-fips:latest --OS_DISTRIBUTION=rhel --OS_VERSION=9.6 --FIPS_ENABLED=true --DISABLE_SELINUX=false --ARCH=amd64
 ```
 
 **Note**: For RHEL 9 STIG images, you must:

@@ -1,9 +1,9 @@
 #cloud-config
 # Optional backup for RHEL/Rocky FIPS installs:
-# uncomment this block to force the installed system boot args to include FIPS.
+# uncomment this block to force the installed system boot args to include FIPS and enforcing SELinux.
 # install:
 #   grub_options:
-#     extra_cmdline: "fips=1 security=selinux selinux=1"
+#     extra_cmdline: "fips=1 security=selinux selinux=1 enforcing=1"
 #
 stylus:
   site:

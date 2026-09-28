@@ -72,6 +72,7 @@ RUN uuidgen > /etc/machine-id && dnf install -y \
     scap-security-guide \
     openscap \
     selinux-policy-devel \
+    selinux-policy-targeted \
     kernel-headers \
     kernel-devel \
     jq \
@@ -110,6 +111,7 @@ RUN kernel=$(ls /boot/vmlinuz-* | head -n1) && \
 #    /usr/share/xml/scap/ssg/content/ssg-rl9-ds.xml
 
 # Keep SELinux enabled by default for Rocky.
-RUN echo "SELINUX=enforcing" > /etc/selinux/config
+RUN mkdir -p /etc/selinux && \
+    printf '%s\n' 'SELINUX=enforcing' 'SELINUXTYPE=targeted' > /etc/selinux/config
 
 RUN rm -rf /boot/initramfs-*

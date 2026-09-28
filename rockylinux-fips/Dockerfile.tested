@@ -37,6 +37,7 @@ RUN dnf -y update && \
       gnutls-utils \
       nss-tools \
       rng-tools \
+      selinux-policy-targeted \
       python3-libselinux \
       python3-policycoreutils \
       policycoreutils-python-utils \
@@ -140,10 +141,8 @@ kernel.kptr_restrict = 1
 fs.suid_dumpable = 0
 EOF
 
-RUN if [ -f /etc/selinux/config ]; then \
-      sed -ri 's/^SELINUX=.*/SELINUX=enforcing/' /etc/selinux/config; \
-      sed -ri 's/^SELINUXTYPE=.*/SELINUXTYPE=targeted/' /etc/selinux/config; \
-    fi
+RUN mkdir -p /etc/selinux && \
+    printf '%s\n' 'SELINUX=enforcing' 'SELINUXTYPE=targeted' > /etc/selinux/config
 
 RUN mkdir -p /etc/rancher/k3s && \
     cat > /etc/rancher/k3s/config.yaml <<'EOF'

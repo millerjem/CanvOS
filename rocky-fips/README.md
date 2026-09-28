@@ -3,6 +3,7 @@
 This directory builds a Rocky Linux 9.6 base image for CanvOS that:
 
 - enables FIPS packages and Kairos FIPS stages
+- configures SELinux in enforcing mode with the targeted policy
 - applies Rocky Linux 9 STIG remediation with OpenSCAP
 - is intended to be passed to `./earthly.sh +iso` as a custom `BASE_IMAGE`
 
@@ -30,7 +31,8 @@ Push the base image to a registry, then build the ISO with:
   --OS_DISTRIBUTION=rhel \
   --OS_VERSION=9.6 \
   --ARCH=amd64 \
-  --FIPS_ENABLED=true
+  --FIPS_ENABLED=true \
+  --DISABLE_SELINUX=false
 ```
 
 Notes:
@@ -54,3 +56,22 @@ Expected output:
 1
 ```
 
+
+## Verify SELinux after install
+
+Keep `DISABLE_SELINUX=false` in the CanvOS arguments. If supplying custom
+`install.grub_options.extra_cmdline`, use `security=selinux selinux=1 enforcing=1`
+alongside `fips=1`.
+
+After booting the installed image, run:
+
+```bash
+getenforce
+sestatus
+cat /proc/cmdline
+```
+
+Confirm `getenforce` reports `Enforcing`, `sestatus` reports the `targeted`
+policy, and the kernel command line contains neither `selinux=0` nor
+`enforcing=0`. Repeat the checks after reboot. Build configuration alone does
+not establish runtime enforcement; validate the installed image and workloads.
