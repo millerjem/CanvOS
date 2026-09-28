@@ -1,5 +1,8 @@
 # Kairos Rocky Linux 9.6 Hardened FIPS
 
+The base-image Dockerfiles pin `quay.io/kairos/kairos-init:v4.3.0` and default
+the Kairos version to `v4.3.0`, matching the top-level CanvOS `Earthfile`.
+
 This directory builds a Rocky Linux 9.6 base image for CanvOS that:
 
 - enables FIPS packages and Kairos FIPS stages

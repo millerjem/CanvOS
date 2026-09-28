@@ -1,12 +1,12 @@
 # Kairos init image
-FROM --platform=linux/amd64 quay.io/kairos/kairos-init:v0.5.28 AS kairos-init
+FROM --platform=linux/amd64 quay.io/kairos/kairos-init:v4.3.0 AS kairos-init
 
 FROM --platform=linux/amd64 rockylinux/rockylinux:9.6 AS base
 
 LABEL maintainer="Spectro Cloud <support@spectrocloud.com>"
-LABEL description="Rocky Linux 9.6 hardened FIPS base image for CanvOS with Kairos v3.5.9"
+LABEL description="Rocky Linux 9.6 hardened FIPS base image for CanvOS with Kairos v4.3.0"
 
-ARG KAIROS_VERSION=v3.5.9
+ARG KAIROS_VERSION=v4.3.0
 
 ENV DEBIAN_FRONTEND=noninteractive
 

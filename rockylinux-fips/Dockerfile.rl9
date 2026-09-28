@@ -1,8 +1,8 @@
-FROM quay.io/kairos/kairos-init:v0.7.0-beta13 AS kairos-init
+FROM quay.io/kairos/kairos-init:v4.3.0 AS kairos-init
 
 FROM rockylinux:9
 
-ARG VERSION=v0.0.1
+ARG VERSION=v4.3.0
 
 LABEL maintainer="Spectro Cloud <support@spectrocloud.com>"
 LABEL description="Rocky Linux 9.6 hardened FIPS/STIG base image for Kairos-backed ISO builds"
